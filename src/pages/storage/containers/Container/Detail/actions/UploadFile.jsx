@@ -13,17 +13,66 @@
 // limitations under the License.
 
 import { inject, observer } from 'mobx-react';
+import Confirm from 'components/Confirm';
 import { ModalAction } from 'containers/Action';
 import globalObjectStore, { ObjectStore } from 'stores/swift/object';
 import globalContainerStore from 'stores/swift/container';
 import globalSwiftInfoStore from 'stores/swift/info';
 import { allCanChangePolicy } from 'resources/skyline/policy';
-import { VERSIONING_ENABLED } from 'resources/swift/versioning';
+import { getObjectVersionIdHeader } from 'resources/swift/object-version';
+import {
+  VERSIONING_ENABLED,
+  VERSIONING_NONE,
+  VERSIONING_SUSPENDED,
+  isVersionedState,
+} from 'resources/swift/versioning';
+
+export const getContainerVersioningState = async (name, refresh = false) => {
+  if (!name) {
+    return VERSIONING_NONE;
+  }
+  const supported = await globalSwiftInfoStore.fetchInfo();
+  if (!supported) {
+    return VERSIONING_NONE;
+  }
+  if (refresh) {
+    globalContainerStore.clearVersioning(name);
+  }
+  const info = await globalContainerStore.fetchVersioning(name);
+  return info ? info.state : VERSIONING_NONE;
+};
+
+export const confirmReplaceObject = (state) =>
+  new Promise((resolve) => {
+    const suspended = state === VERSIONING_SUSPENDED;
+    Confirm.confirm({
+      title: suspended ? t('Overwrite file') : t('Upload new version'),
+      content: suspended
+        ? t(
+            'The current content will be overwritten in place and is recoverable only if it already appears in history.'
+          )
+        : t(
+            'Replace current version? The current version will be kept in history'
+          ),
+      autoFocusButton: suspended ? 'cancel' : undefined,
+      onOk: () => resolve(true),
+      onCancel: () => resolve(false),
+    });
+  });
+
+export const versionUploadText = (response) => {
+  const versionId = getObjectVersionIdHeader(response && response.headers);
+  return versionId
+    ? t('Uploaded as new version {id}', { id: versionId })
+    : null;
+};
 
 export class UploadFile extends ModalAction {
   static id = 'upload-file';
 
   static title = t('Upload File');
+
+  static keepModalOnSubmitError = true;
 
   static policy = allCanChangePolicy;
 
@@ -41,26 +90,10 @@ export class UploadFile extends ModalAction {
     return (globalObjectStore.container || {}).name;
   }
 
-  // Whether the target container currently has object versioning Enabled.
-  // Only asks Swift when /info advertises object_versioning.
-  async isVersioningEnabled(refresh = false) {
-    const name = this.containerName;
-    if (!name) {
-      return false;
-    }
-    const supported = await globalSwiftInfoStore.fetchInfo();
-    if (!supported) {
-      return false;
-    }
-    if (refresh) {
-      globalContainerStore.clearVersioning(name);
-    }
-    const info = await globalContainerStore.fetchVersioning(name);
-    return !!info && info.state === VERSIONING_ENABLED;
-  }
-
   async loadVersioning() {
-    const versioningEnabled = await this.isVersioningEnabled();
+    const versioningEnabled =
+      (await getContainerVersioningState(this.containerName)) ===
+      VERSIONING_ENABLED;
     if (versioningEnabled !== this.state.versioningEnabled) {
       this.setState({ versioningEnabled });
     }
@@ -90,6 +123,10 @@ export class UploadFile extends ModalAction {
     return t(
       'Versioning is enabled on this container. If an object with the same name exists, a new version will be created.'
     );
+  }
+
+  get formStyle() {
+    return { paddingBottom: 0 };
   }
 
   get defaultValue() {
@@ -142,11 +179,33 @@ export class UploadFile extends ModalAction {
     ];
   }
 
+  get showNotice() {
+    return !this.cancelled;
+  }
+
+  get successText() {
+    return versionUploadText(this.response) || super.successText;
+  }
+
   onSubmit = async (values) => {
     const { container, ...rest } = values;
+    const { file, dest_folder: destFolder = '' } = rest;
     const config = this.getUploadRequestConf();
-    const skipNameCheck = await this.isVersioningEnabled(true);
-    return this.store.createFile(container, { ...rest, skipNameCheck }, config);
+    this.cancelled = false;
+    const state = await getContainerVersioningState(this.containerName, true);
+    const versioned = isVersionedState(state);
+    const replacing =
+      versioned &&
+      (await this.store.objectExists(container, `${destFolder}${file.name}`));
+    if (replacing && !(await confirmReplaceObject(state))) {
+      this.cancelled = true;
+      throw new Error('cancelled');
+    }
+    return this.store.createFile(
+      container,
+      { ...rest, skipNameCheck: versioned },
+      { ...config, returnResponse: replacing }
+    );
   };
 }
 

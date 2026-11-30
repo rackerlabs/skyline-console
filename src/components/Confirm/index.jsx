@@ -36,6 +36,7 @@ const normalProps = {
   className: PropTypes.string,
   okButtonProps: PropTypes.any,
   cancelButtonProps: PropTypes.any,
+  autoFocusButton: PropTypes.oneOf([null, 'ok', 'cancel']),
 };
 
 const confirm = (props) => {
@@ -50,6 +51,7 @@ const confirm = (props) => {
     className,
     okButtonProps = {},
     cancelButtonProps = {},
+    autoFocusButton,
   } = props;
   Modal.confirm({
     title,
@@ -60,6 +62,7 @@ const confirm = (props) => {
     cancelText,
     okButtonProps: okButtonProps || {},
     cancelButtonProps: cancelButtonProps || {},
+    autoFocusButton,
     onOk() {
       return onOk && onOk();
     },

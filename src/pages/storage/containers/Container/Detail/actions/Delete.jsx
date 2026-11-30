@@ -18,6 +18,10 @@ import { ConfirmAction } from 'containers/Action';
 import globalObjectStore, { ObjectStore } from 'stores/swift/object';
 import { allCanChangePolicy } from 'resources/skyline/policy';
 import { isFile, getSwiftStorageWarnings } from 'resources/swift/container';
+import {
+  VERSIONING_SUSPENDED,
+  isVersionedState,
+} from 'resources/swift/versioning';
 import warningStyles from 'components/SwiftStorageWarning/index.less';
 
 export default class Delete extends ConfirmAction {
@@ -56,6 +60,22 @@ export default class Delete extends ConfirmAction {
 
   policy = allCanChangePolicy;
 
+  getVersioningNote = (items) => {
+    const { name, versioning } = globalObjectStore.container || {};
+    const allFilesInContainer = items.every(
+      (item) => isFile(item) && item.container === name
+    );
+    if (!allFilesInContainer || !isVersionedState(versioning?.state)) {
+      return null;
+    }
+    if (versioning.state === VERSIONING_SUSPENDED) {
+      return t(
+        'This container is suspended. No delete marker is written, and content not already in history is removed permanently.'
+      );
+    }
+    return t('This object can be restored from Show deleted.');
+  };
+
   confirmContext = (data) => {
     const message = t('Are you sure to {action} (instance: {name})?', {
       action: this.actionNameDisplay || this.title,
@@ -67,12 +87,14 @@ export default class Delete extends ConfirmAction {
         items.flatMap((item) => getSwiftStorageWarnings(item.container, item))
       ),
     ];
-    if (!warnings.length) {
+    const versioningNote = this.getVersioningNote(items);
+    if (!warnings.length && !versioningNote) {
       return message;
     }
     return (
       <div>
         <p>{this.unescape(message)}</p>
+        {versioningNote && <p>{versioningNote}</p>}
         {warnings.map((warning) => (
           <Alert
             key={warning}

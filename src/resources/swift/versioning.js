@@ -80,7 +80,7 @@ export const getManageVersioningDisabledReason = (info) => {
 export const getSwiftErrorBody = (error) => {
   const { response } = error || {};
   const data = response ? response.data : undefined;
-  if (typeof data === 'string' && data) {
+  if (typeof data === 'string' && data && !data.trimStart().startsWith('<')) {
     return data;
   }
   if (data && typeof data === 'object') {

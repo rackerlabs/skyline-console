@@ -17,11 +17,29 @@ import { ModalAction } from 'containers/Action';
 import globalObjectStore, { ObjectStore } from 'stores/swift/object';
 import { allCanChangePolicy } from 'resources/skyline/policy';
 import { isFile } from 'resources/swift/container';
+import {
+  VERSIONING_ENABLED,
+  isVersionedState,
+} from 'resources/swift/versioning';
+import {
+  confirmReplaceObject,
+  getContainerVersioningState,
+  versionUploadText,
+} from './UploadFile';
 
 export class Edit extends ModalAction {
   static id = 'edit-file';
 
-  static title = t('Edit');
+  static keepModalOnSubmitError = true;
+
+  static get versioningEnabled() {
+    const { versioning } = globalObjectStore.container || {};
+    return !!versioning && versioning.state === VERSIONING_ENABLED;
+  }
+
+  static get title() {
+    return Edit.versioningEnabled ? t('Upload new version') : t('Edit');
+  }
 
   static policy = allCanChangePolicy;
 
@@ -48,9 +66,11 @@ export class Edit extends ModalAction {
   }
 
   get tips() {
-    return t(
-      'Editing only changes the content of the file, not the file name.'
-    );
+    return Edit.versioningEnabled
+      ? t(
+          'Uploading a new version only changes the content of the file, not the file name.'
+        )
+      : t('Editing only changes the content of the file, not the file name.');
   }
 
   get defaultValue() {
@@ -107,10 +127,32 @@ export class Edit extends ModalAction {
     ];
   }
 
+  get formStyle() {
+    return { paddingBottom: 0 };
+  }
+
+  get showNotice() {
+    return !this.cancelled;
+  }
+
+  get successText() {
+    return versionUploadText(this.response) || super.successText;
+  }
+
   onSubmit = async (values) => {
     const { container, file } = values;
     const config = this.getUploadRequestConf();
-    return this.store.updateFile(container, file, this.item.name, config);
+    this.cancelled = false;
+    const state = await getContainerVersioningState(container, true);
+    const versioned = isVersionedState(state);
+    if (versioned && !(await confirmReplaceObject(state))) {
+      this.cancelled = true;
+      throw new Error('cancelled');
+    }
+    return this.store.updateFile(container, file, this.item.name, {
+      ...config,
+      returnResponse: versioned,
+    });
   };
 }
 

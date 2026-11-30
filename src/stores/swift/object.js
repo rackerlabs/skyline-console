@@ -341,18 +341,26 @@ export class ObjectStore extends Base {
   };
 
   @action
-  checkName = async (container, name) => {
+  objectExists = async (container, name) => {
     try {
       await this.containerClient.showObjectMetadata(container, name);
+      return true;
+    } catch (e) {
+      return false;
+    }
+  };
+
+  @action
+  checkName = async (container, name) => {
+    if (await this.objectExists(container, name)) {
       const err = {
         response: {
           data: t('An object with the same name already exists'),
         },
       };
       return Promise.reject(err);
-    } catch (e) {
-      return true;
     }
+    return true;
   };
 
   @action

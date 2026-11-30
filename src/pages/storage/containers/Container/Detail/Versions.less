@@ -155,7 +155,119 @@
 
 .drawer-footer {
   display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
   justify-content: center;
+}
+
+.delete-menu-item:global(.ant-dropdown-menu-item-danger):hover {
+  color: #d32f45;
+  background-color: #f5f5f5;
+}
+
+.delete-mode {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+  margin-top: 12px;
+}
+
+.delete-mode-option {
+  align-items: flex-start;
+}
+
+.delete-mode-hint {
+  margin-top: 4px;
+  color: rgba(0, 0, 0, 45%);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.delete-all-modal {
+  :global {
+    .ant-modal-body {
+      padding: 32px 32px 24px;
+    }
+  }
+}
+
+.delete-all-body {
+  display: flex;
+  gap: 20px;
+  align-items: flex-start;
+}
+
+.delete-all-icon {
+  flex-shrink: 0;
+  font-size: 18px;
+}
+
+.delete-all-content {
+  flex: 1;
+  min-width: 0;
+}
+
+.delete-all-title {
+  color: rgba(0, 0, 0, 85%);
+  font-weight: 500;
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.delete-all-text {
+  margin-top: 8px;
+
+  p {
+    margin: 0 0 8px;
+  }
+}
+
+.delete-all-buttons {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+  margin-top: 24px;
+}
+
+.delete-progress-label {
+  margin-bottom: 8px;
+  color: rgba(0, 0, 0, 65%);
+}
+
+.delete-failures {
+  margin-top: 12px;
+}
+
+.delete-failures-title {
+  margin-bottom: 6px;
+  font-weight: 500;
+}
+
+.delete-failures ul {
+  max-height: 160px;
+  margin: 0;
+  padding-left: 18px;
+  overflow: auto;
+}
+
+.delete-failures li {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-bottom: 8px;
+}
+
+.delete-failure-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.delete-failures code {
+  font-size: 12px;
 }
 
 @media (max-width: 768px) {

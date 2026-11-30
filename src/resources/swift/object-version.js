@@ -30,6 +30,15 @@ export const createVersionGoneError = (
   return error;
 };
 
+export const isNotFoundError = (error) =>
+  !!(error && error.response && error.response.status === 404);
+
+export const getObjectShortName = (item = {}) =>
+  item.shortName ||
+  (item.name && String(item.name).split('/').pop()) ||
+  item.name ||
+  '';
+
 export const normalizeHeaders = (headers = {}) =>
   Object.fromEntries(
     Object.entries(headers).map(([key, value]) => [key.toLowerCase(), value])
@@ -95,6 +104,47 @@ export const isDeletedObjectName = (versions = []) => {
 export const getNewestRecoverableVersion = (versions = []) =>
   versions.filter((row) => !isDeleteMarker(row)).sort(byLastModifiedDesc)[0] ||
   null;
+
+export const getPreviousRecoverableVersion = (versions = [], currentRow) => {
+  const currentKey = getVersionKey(currentRow);
+  return getNewestRecoverableVersion(
+    versions.filter((row) => getVersionKey(row) !== currentKey)
+  );
+};
+
+export const DELETE_VERSION_CONCURRENCY = 5;
+
+export const runWithConcurrency = async (items, limit, worker, onProgress) => {
+  const results = new Array(items.length);
+  let nextIndex = 0;
+  let completed = 0;
+
+  const runNext = async () => {
+    if (nextIndex >= items.length) {
+      return;
+    }
+    const index = nextIndex;
+    nextIndex += 1;
+    const item = items[index];
+    try {
+      await worker(item);
+      results[index] = { ok: true, item };
+    } catch (error) {
+      results[index] = { ok: false, item, error };
+    }
+    completed += 1;
+    if (onProgress) {
+      onProgress(completed, items.length);
+    }
+    await runNext();
+  };
+
+  const poolSize = Math.max(1, Math.min(limit, items.length || 1));
+  await Promise.all(
+    Array.from({ length: items.length ? poolSize : 0 }, () => runNext())
+  );
+  return results;
+};
 
 const isDirectChildName = (name, prefix = '') => {
   if (!name || name.endsWith('/')) {

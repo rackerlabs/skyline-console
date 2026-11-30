@@ -3,19 +3,23 @@ import swiftClient from 'client/swift';
 import {
   canRestoreVersion,
   createVersionGoneError,
+  DELETE_VERSION_CONCURRENCY,
   getObjectVersionIdHeader,
   getObjectVersionMetadata,
+  getPreviousRecoverableVersion,
   getVersionId,
   isDeleteMarker,
   isLargeObjectHeaders,
+  isNotFoundError,
   mergeObjectVersions,
+  runWithConcurrency,
 } from 'resources/swift/object-version';
 import { getSwiftErrorBody } from 'resources/swift/versioning';
 
 export const VERSION_PAGE_SIZE = 100;
 
-const isNotFound = (error) =>
-  !!(error && error.response && error.response.status === 404);
+export const MAKE_PREVIOUS_CURRENT = 'make_previous_current';
+export const DELETE_ONLY = 'delete_only';
 
 export default class ObjectVersionStore {
   @observable rows = [];
@@ -63,7 +67,9 @@ export default class ObjectVersionStore {
       });
     } catch (error) {
       runInAction(() => {
-        this.error = getSwiftErrorBody(error);
+        this.error = isNotFoundError(error)
+          ? t('The container or object no longer exists.')
+          : getSwiftErrorBody(error);
       });
     } finally {
       runInAction(() => {
@@ -119,7 +125,7 @@ export default class ObjectVersionStore {
     try {
       return await request();
     } catch (error) {
-      if (isNotFound(error)) {
+      if (isNotFoundError(error)) {
         throw createVersionGoneError();
       }
       throw error;
@@ -144,4 +150,67 @@ export default class ObjectVersionStore {
       );
       return getObjectVersionIdHeader((response && response.headers) || {});
     });
+
+  deleteVersion = async (row) => {
+    try {
+      await this.client.deleteObjectVersion(
+        this.container,
+        this.name,
+        getVersionId(row)
+      );
+    } catch (error) {
+      if (isNotFoundError(error)) {
+        throw createVersionGoneError();
+      }
+      throw error;
+    }
+  };
+
+  deleteCurrentVersion = async (row, mode = MAKE_PREVIOUS_CURRENT) => {
+    const promote = mode === MAKE_PREVIOUS_CURRENT;
+    const previous = promote
+      ? getPreviousRecoverableVersion(this.rows.slice(), row)
+      : null;
+    await this.deleteVersion(row);
+    if (!promote) {
+      return {};
+    }
+    if (!previous) {
+      return { missingPrevious: true };
+    }
+    try {
+      await this.client.restoreObjectVersion(
+        this.container,
+        this.name,
+        getVersionId(previous)
+      );
+      return {};
+    } catch (error) {
+      return { promoteFailed: true };
+    }
+  };
+
+  loadAllVersions = async () => {
+    const loadRest = async () => {
+      if (!this.hasMore || this.error) {
+        return;
+      }
+      await this.loadMore();
+      await loadRest();
+    };
+    await this.reload();
+    await loadRest();
+    if (this.error) {
+      throw new Error(this.error);
+    }
+    return this.rows.slice();
+  };
+
+  deleteAllVersions = ({ rows, onProgress }) =>
+    runWithConcurrency(
+      rows,
+      DELETE_VERSION_CONCURRENCY,
+      (row) => this.deleteVersion(row),
+      onProgress
+    );
 }

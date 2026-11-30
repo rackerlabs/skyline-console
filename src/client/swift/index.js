@@ -95,6 +95,15 @@ export class SwiftClient extends Base {
               ),
           },
           {
+            key: 'deleteObjectVersion',
+            generate: (container, name, versionId) =>
+              this.request.delete(
+                this.getEncodeUrl(`${container}/${name}`),
+                null,
+                { 'version-id': String(versionId) }
+              ),
+          },
+          {
             key: 'url',
             generate: (name) => {
               return this.getUrl(name);

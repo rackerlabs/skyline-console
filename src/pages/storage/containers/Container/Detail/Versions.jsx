@@ -7,27 +7,41 @@ import {
   Drawer,
   Dropdown,
   Menu,
-  Modal,
   Skeleton,
   Table,
   Tag,
   Typography,
-  message,
 } from 'antd';
 import FileSaver from 'file-saver';
 import { DownOutlined, HistoryOutlined } from '@ant-design/icons';
-import ObjectVersionStore from 'stores/swift/object-version';
+import Confirm from 'components/Confirm';
+import Notify from 'components/Notify';
+import ObjectVersionStore, { DELETE_ONLY } from 'stores/swift/object-version';
 import {
   canRestoreVersion,
+  getObjectShortName,
+  getPreviousRecoverableVersion,
   getVersionId,
   getVersionKey,
   isCurrentVersion,
   isDeleteMarker,
+  isNotFoundError,
 } from 'resources/swift/object-version';
 import { getSwiftErrorBody } from 'resources/swift/versioning';
 import { bytesFilter } from 'utils';
 import { getLocalTimeStr } from 'utils/time';
+import {
+  DeleteAllModal,
+  confirmDeleteCurrentVersion,
+  confirmDeleteVersion,
+  markerDeleteContent,
+  objectDeletedToast,
+  versionDeleteContent,
+} from './VersionsDelete';
 import styles from './Versions.less';
+
+const versionDate = (row) =>
+  row.last_modified ? getLocalTimeStr(row.last_modified) : '-';
 
 export function VersionDetails({ store, row }) {
   const [data, setData] = useState(null);
@@ -87,38 +101,47 @@ export function VersionDetails({ store, row }) {
   );
 }
 
-const isNotFound = (error) =>
-  !!(error && error.response && error.response.status === 404);
-
-function VersionRowActions({ item, row, store, onVersionGone, onRestored }) {
+function VersionRowActions({
+  item,
+  row,
+  store,
+  versions,
+  onVersionGone,
+  onChanged,
+}) {
   const [largeObject, setLargeObject] = useState(null);
-  const [checkingLargeObject, setCheckingLargeObject] = useState(false);
   const versionKey = getVersionKey(row);
   const offerRestore = canRestoreVersion(row);
+  const isMarker = isDeleteMarker(row);
+  const isCurrent = isCurrentVersion(row, versions);
+  const confirmName = getObjectShortName(item);
 
   useEffect(() => {
     setLargeObject(null);
-    setCheckingLargeObject(false);
   }, [versionKey]);
 
   const handleGoneOrError = (error) => {
-    if ((error && error.isVersionGone) || isNotFound(error)) {
+    if ((error && error.isVersionGone) || isNotFoundError(error)) {
       onVersionGone();
       return true;
     }
-    message.error(getSwiftErrorBody(error));
+    Notify.error(getSwiftErrorBody(error));
     return false;
   };
 
-  const runAction = async (request, successMessage) => {
+  const runAction = async (
+    request,
+    successMessage,
+    { refreshList = true } = {}
+  ) => {
     try {
       const result = await request();
-      message.success(
+      Notify.success(
         typeof successMessage === 'function'
           ? successMessage(result)
           : successMessage
       );
-      await onRestored();
+      await onChanged(refreshList);
     } catch (error) {
       if (!handleGoneOrError(error)) {
         throw error;
@@ -127,7 +150,7 @@ function VersionRowActions({ item, row, store, onVersionGone, onRestored }) {
   };
 
   const confirmAction = (title, content, onOk) => {
-    Modal.confirm({
+    Confirm.confirm({
       title,
       content,
       okText: t('Confirm'),
@@ -139,12 +162,35 @@ function VersionRowActions({ item, row, store, onVersionGone, onRestored }) {
   const download = async () => {
     try {
       const response = await store.download(row);
-      FileSaver.saveAs(
-        response.data || response,
-        item.shortName || item.name.split('/').pop()
-      );
+      FileSaver.saveAs(response.data || response, confirmName);
     } catch (error) {
       handleGoneOrError(error);
+    }
+  };
+
+  const deleteRow = (content) =>
+    confirmDeleteVersion(content, () =>
+      runAction(() => store.deleteVersion(row), t('Version deleted.'), {
+        refreshList: isCurrent,
+      })
+    );
+
+  const deleteCurrent = async (mode) => {
+    try {
+      const { promoteFailed, missingPrevious } =
+        await store.deleteCurrentVersion(row, mode);
+      if (promoteFailed) {
+        Notify.warn(objectDeletedToast());
+      } else if (missingPrevious || mode === DELETE_ONLY) {
+        Notify.success(objectDeletedToast());
+      } else {
+        Notify.success(t('Version deleted.'));
+      }
+      await onChanged();
+    } catch (error) {
+      if (!handleGoneOrError(error)) {
+        throw error;
+      }
     }
   };
 
@@ -152,107 +198,147 @@ function VersionRowActions({ item, row, store, onVersionGone, onRestored }) {
     if (!visible || !offerRestore || largeObject !== null) {
       return;
     }
-    setCheckingLargeObject(true);
     try {
       setLargeObject(await store.isLargeObject(row));
     } catch (error) {
       handleGoneOrError(error);
-    } finally {
-      setCheckingLargeObject(false);
     }
   };
 
-  if (isDeleteMarker(row)) {
-    return null;
+  const showRestoreAsNew = offerRestore && largeObject === false;
+
+  if (isMarker) {
+    return (
+      <Button
+        type="link"
+        size="small"
+        danger
+        onClick={() => deleteRow(markerDeleteContent(confirmName))}
+      >
+        {t('Delete version')}
+      </Button>
+    );
   }
 
-  // Keep Restore as new visible (disabled) while HEAD runs; hide only for SLO.
-  const showRestoreAsNew = offerRestore && largeObject !== true;
-  const restoreAsNewReady = largeObject === false && !checkingLargeObject;
-
   return (
-    <Dropdown
-      trigger={['click']}
-      onVisibleChange={onMenuVisibleChange}
-      overlay={
-        <Menu>
-          <Menu.Item key="download" onClick={download}>
-            {t('Download')}
-          </Menu.Item>
-          {offerRestore && (
-            <Menu.Item
-              key="restore"
-              onClick={() =>
-                confirmAction(
-                  t('Restore'),
-                  t(
-                    'Restore this version as the current object without creating a new version?'
-                  ),
-                  () =>
-                    runAction(() => store.restore(row), t('Version restored.'))
-                )
-              }
-            >
-              {t('Restore')}
+    <>
+      <Dropdown
+        trigger={['click']}
+        onVisibleChange={onMenuVisibleChange}
+        overlay={
+          <Menu>
+            <Menu.Item key="download" onClick={download}>
+              {t('Download')}
             </Menu.Item>
-          )}
-          {showRestoreAsNew && (
-            <Menu.Item
-              key="restore-as-new"
-              disabled={!restoreAsNewReady}
-              onClick={
-                restoreAsNewReady
-                  ? () =>
-                      confirmAction(
-                        t('Restore as new version'),
-                        t(
-                          'Copy this version to create a new current version of the object?'
-                        ),
-                        () =>
-                          runAction(
-                            () => store.restoreAsNewVersion(row),
-                            (versionId) =>
-                              versionId
-                                ? t('Restored as new version {id}', {
-                                    id: versionId,
-                                  })
-                                : t('Restored as new version.')
-                          )
+            {offerRestore && (
+              <Menu.Item
+                key="restore"
+                onClick={() =>
+                  confirmAction(
+                    t('Restore'),
+                    t(
+                      'Make the version from {date} current? Newer versions stay in history.',
+                      { date: versionDate(row) }
+                    ),
+                    () =>
+                      runAction(
+                        () => store.restore(row),
+                        t('Version restored.')
                       )
-                  : undefined
-              }
+                  )
+                }
+              >
+                {t('Restore')}
+              </Menu.Item>
+            )}
+            {showRestoreAsNew && (
+              <Menu.Item
+                key="restore-as-new"
+                onClick={() =>
+                  confirmAction(
+                    t('Restore as new version'),
+                    t(
+                      'Copy the version from {date} to create a new current version? This duplicates storage.',
+                      { date: versionDate(row) }
+                    ),
+                    () =>
+                      runAction(
+                        () => store.restoreAsNewVersion(row),
+                        (versionId) =>
+                          versionId
+                            ? t('Restored as new version {id}', {
+                                id: versionId,
+                              })
+                            : t('Restored as new version.')
+                      )
+                  )
+                }
+              >
+                {t('Restore as new version')}
+              </Menu.Item>
+            )}
+            <Menu.Item
+              key="delete"
+              danger
+              className={styles['delete-menu-item']}
+              onClick={() => {
+                if (isCurrent) {
+                  confirmDeleteCurrentVersion({
+                    confirmName,
+                    previous: getPreviousRecoverableVersion(versions, row),
+                    onConfirm: deleteCurrent,
+                  });
+                } else {
+                  deleteRow(versionDeleteContent(confirmName));
+                }
+              }}
             >
-              {t('Restore as new version')}
+              {t('Delete version')}
             </Menu.Item>
-          )}
-        </Menu>
-      }
-    >
-      <Button type="link" size="small">
-        {t('Actions')} <DownOutlined />
-      </Button>
-    </Dropdown>
+          </Menu>
+        }
+      >
+        <Button type="link" size="small">
+          {t('Actions')} <DownOutlined />
+        </Button>
+      </Dropdown>
+    </>
   );
 }
 
 class VersionsDrawerContent extends React.Component {
   constructor(props) {
     super(props);
-    this.state = { versionGone: false };
+    this.state = { versionGone: false, deleteAllOpen: false };
   }
 
-  refreshDrawer = async (versionGone = false) => {
+  refreshDrawer = async (versionGone = false, refreshList = true) => {
     this.setState({ versionGone });
     await this.props.store.reload();
+    if (refreshList && this.props.onChanged) {
+      await this.props.onChanged();
+    }
+  };
+
+  closeDeleteAll = async (refresh = false) => {
+    this.setState({ deleteAllOpen: false });
+    if (!refresh) {
+      return;
+    }
+    await this.refreshDrawer(false);
+    if (!this.props.store.rows.length) {
+      this.props.onClose();
+    }
   };
 
   render() {
     const { item, onClose, store } = this.props;
-    const { versionGone } = this.state;
+    const { versionGone, deleteAllOpen } = this.state;
     const versionCount = store.hasMore
       ? t('{count} versions loaded so far', { count: store.rows.length })
       : t('Total versions: {count}', { count: store.rows.length });
     const versions = store.rows.slice();
+    const confirmName = getObjectShortName(item);
     const columns = [
       {
         title: t('Status'),
@@ -298,14 +384,15 @@ class VersionsDrawerContent extends React.Component {
       {
         title: t('Actions'),
         key: 'actions',
-        width: 120,
+        width: 140,
         render: (_, row) => (
           <VersionRowActions
             item={item}
             row={row}
             store={store}
+            versions={versions}
             onVersionGone={() => this.refreshDrawer(true)}
-            onRestored={() => this.refreshDrawer(false)}
+            onChanged={(refreshList) => this.refreshDrawer(false, refreshList)}
           />
         ),
       },
@@ -333,13 +420,20 @@ class VersionsDrawerContent extends React.Component {
         width="min(960px, 100%)"
         onClose={onClose}
         footer={
-          store.hasMore && (
-            <div className={styles['drawer-footer']}>
+          <div className={styles['drawer-footer']}>
+            {store.hasMore && (
               <Button loading={store.loading} onClick={store.loadMore}>
                 {store.error ? t('Retry') : t('Load More')}
               </Button>
-            </div>
-          )
+            )}
+            <Button
+              danger
+              disabled={!versions.length || store.loading}
+              onClick={() => this.setState({ deleteAllOpen: true })}
+            >
+              {t('Delete all versions')}
+            </Button>
+          </div>
         }
       >
         <div className={styles['versions-summary']}>
@@ -384,6 +478,13 @@ class VersionsDrawerContent extends React.Component {
             ),
           }}
         />
+        <DeleteAllModal
+          visible={deleteAllOpen}
+          confirmName={confirmName}
+          store={store}
+          onCancel={this.closeDeleteAll}
+          onDone={() => this.closeDeleteAll(true)}
+        />
       </Drawer>
     );
   }
@@ -403,7 +504,7 @@ const VersionsButton = observer(({ store, onClick }) => (
   </button>
 ));
 
-export default function Versions({ item }) {
+export default function Versions({ item, onChanged }) {
   const [visible, setVisible] = useState(false);
   const store = useMemo(
     () => new ObjectVersionStore(item.container, item.name),
@@ -425,6 +526,7 @@ export default function Versions({ item }) {
           item={item}
           store={store}
           onClose={() => setVisible(false)}
+          onChanged={onChanged}
         />
       )}
     </>

@@ -14,16 +14,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { observer, inject } from 'mobx-react';
-import {
-  Popover,
-  Col,
-  Row,
-  Skeleton,
-  Button,
-  Tag,
-  message,
-  Switch,
-} from 'antd';
+import { Popover, Col, Row, Skeleton, Button, Tag, Switch } from 'antd';
 import Base from 'containers/List';
 import SwiftStorageWarning from 'components/SwiftStorageWarning';
 import globalObjectStore, { ObjectStore } from 'stores/swift/object';
@@ -37,6 +28,7 @@ import { isFolder } from 'resources/swift/container';
 import { isVersionedState } from 'resources/swift/versioning';
 import { getStrFromTimestamp } from 'utils/time';
 import featureStore from 'stores/skyline/features';
+import Notify from 'components/Notify';
 import styles from './index.less';
 import actionConfigs, { deletedActionConfigs } from './actions';
 import CDNUrl from '../CDNUrl';
@@ -82,7 +74,7 @@ function CDNSection({ container }) {
         public_http_url: updated.public_http_url || null,
         public_https_url: updated.public_https_url || null,
       });
-      message.success(
+      Notify.success(
         enabled
           ? t('CDN enabled successfully.')
           : t('CDN disabled successfully.')
@@ -93,7 +85,7 @@ function CDNSection({ container }) {
         (typeof e?.response?.data === 'string' ? e.response.data : null) ||
         e?.message ||
         t('Unable to update CDN.');
-      message.error(detail);
+      Notify.error(detail);
       // Re-sync from the backend so the UI is never left in a stale state.
       await load();
     } finally {
@@ -454,7 +446,15 @@ export class ContainerObject extends Base {
               title: t('Versions'),
               dataIndex: 'versions',
               width: 110,
-              render: (_, data) => !isFolder(data) && <Versions item={data} />,
+              render: (_, data) =>
+                isFolder(data) ? (
+                  '-'
+                ) : (
+                  <Versions
+                    item={data}
+                    onChanged={() => this.handleRefresh(true)}
+                  />
+                ),
             },
           ]
         : []),
