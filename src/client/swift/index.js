@@ -46,7 +46,7 @@ export class SwiftClient extends Base {
               this.request.get(`${this.getEncodeUrl(container)}?versions`, {
                 ...params,
                 format: 'json',
-                prefix: name,
+                ...(name ? { prefix: name } : {}),
               }),
           },
           {
@@ -93,6 +93,11 @@ export class SwiftClient extends Base {
                   returnResponse: true,
                 }
               ),
+          },
+          {
+            key: 'deleteObject',
+            generate: (container, name) =>
+              this.request.delete(this.getEncodeUrl(`${container}/${name}`)),
           },
           {
             key: 'deleteObjectVersion',
@@ -161,7 +166,7 @@ export class SwiftClient extends Base {
           {
             key: 'copy',
             generate: (fromContainer, fromName, toContainer, toName) => {
-              const url = `${fromContainer}/${fromName}`;
+              const url = this.getEncodeUrl(`${fromContainer}/${fromName}`);
               const headers = {
                 Destination: this.getEncodeUrl(`${toContainer}/${toName}`),
               };

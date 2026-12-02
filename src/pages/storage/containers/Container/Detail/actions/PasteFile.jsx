@@ -13,10 +13,12 @@
 // limitations under the License.
 
 import React from 'react';
+import { Alert } from 'antd';
 import { ConfirmAction } from 'containers/Action';
 import globalObjectStore from 'stores/swift/object';
 import { allCanChangePolicy } from 'resources/skyline/policy';
 import { isFolder } from 'resources/swift/container';
+import { getObjectMoveHistoryWarning } from 'resources/swift/versioning';
 
 export default class PasteFile extends ConfirmAction {
   get id() {
@@ -77,6 +79,9 @@ export default class PasteFile extends ConfirmAction {
 
   confirmContext = (data) => {
     const name = this.getName(data);
+    const { isCopy, cutSourceVersioningState } = globalObjectStore;
+    const historyWarning =
+      !isCopy && getObjectMoveHistoryWarning(cutSourceVersioningState);
     return (
       <div>
         <p>
@@ -96,6 +101,9 @@ export default class PasteFile extends ConfirmAction {
           {this.unescape(t('Files: {names}', { names: this.getFileNames() }))}
         </p>
         <p>{t('The file with the same name will be overwritten.')}</p>
+        {historyWarning && (
+          <Alert type="warning" showIcon message={historyWarning} />
+        )}
       </div>
     );
   };

@@ -31,6 +31,7 @@ import { swiftEndpoint } from 'client/client/constants';
 import featureStore from 'stores/skyline/features';
 import actionConfigs from './actions';
 import CDNUrl from './CDNUrl';
+import DeleteVersionedContainer from './DeleteVersionedContainer';
 import VersioningStatus from './VersioningStatus';
 
 function renderUrl(url) {
@@ -180,6 +181,48 @@ export class Container extends Base {
 
   get actionConfigs() {
     return actionConfigs;
+  }
+
+  showVersionedDelete = (request) => {
+    this.setState(({ versionedDeletes = [] }) => ({
+      versionedDeletes: [...versionedDeletes, request],
+    }));
+  };
+
+  finishVersionedDelete = (request, success) => {
+    this.setState(({ versionedDeletes }) => ({
+      versionedDeletes: versionedDeletes.filter((item) => item !== request),
+    }));
+    if (success) {
+      request.onSuccess();
+    } else {
+      request.onClose();
+    }
+  };
+
+  getBaseTableProps() {
+    const props = super.getBaseTableProps();
+    return {
+      ...props,
+      containerProps: {
+        ...props.containerProps,
+        showVersionedDelete: this.showVersionedDelete,
+      },
+    };
+  }
+
+  renderHeader() {
+    const { versionedDeletes = [] } = this.state;
+    const [request] = versionedDeletes;
+    return request ? (
+      <DeleteVersionedContainer
+        key={request.name}
+        name={request.name}
+        store={this.store}
+        onClose={() => this.finishVersionedDelete(request, false)}
+        onDeleted={() => this.finishVersionedDelete(request, true)}
+      />
+    ) : null;
   }
 
   get hideCustom() {

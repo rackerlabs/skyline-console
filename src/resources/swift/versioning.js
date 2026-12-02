@@ -36,6 +36,13 @@ export const parseVersioningHeaders = (headers = {}) => {
 export const isVersionedState = (state) =>
   state === VERSIONING_ENABLED || state === VERSIONING_SUSPENDED;
 
+export const getObjectMoveHistoryWarning = (state) =>
+  isVersionedState(state)
+    ? t(
+        'History stays with the old name. The new name starts a new history and the data is copied.'
+      )
+    : null;
+
 export const getVersioningLabel = (state) => {
   switch (state) {
     case VERSIONING_ENABLED:

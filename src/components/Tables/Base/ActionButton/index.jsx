@@ -310,7 +310,17 @@ export class ActionButton extends Component {
       this.onCallback(false, true);
       return;
     }
-    const { submitErrorMsg } = this.props.action;
+    const { handleSubmitError, submitErrorMsg } = this.props.action;
+    if (
+      handleSubmitError?.(
+        data,
+        error,
+        () => this.onShowSuccess(data),
+        () => this.onCallback(false, true)
+      )
+    ) {
+      return;
+    }
     const { data: responseData } = (error || {}).response || error || {};
     const realError = responseData || error;
     const message = submitErrorMsg

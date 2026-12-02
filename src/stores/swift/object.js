@@ -41,6 +41,9 @@ export class ObjectStore extends Base {
   isCopy = true;
 
   @observable
+  cutSourceVersioningState = null;
+
+  @observable
   showDeleted = false;
 
   get client() {
@@ -310,6 +313,7 @@ export class ObjectStore extends Base {
     this.isSubmitting = true;
     await this.checkName(container, newname);
     await this.containerClient.copy(container, name, container, newname);
+    // An ordinary DELETE lets Swift retain the history under the old name.
     return this.delete({ container, name });
   }
 
@@ -322,7 +326,7 @@ export class ObjectStore extends Base {
 
   @action
   delete = async ({ container, name }) => {
-    return this.submitting(this.client.delete(container, name));
+    return this.submitting(this.containerClient.deleteObject(container, name));
   };
 
   @action
@@ -368,14 +372,18 @@ export class ObjectStore extends Base {
     this.copiedFiles = files;
     this.hasCopy = files.length > 0;
     this.isCopy = true;
+    this.cutSourceVersioningState = null;
     return Promise.resolve();
   };
 
   @action
   cutFiles = async (files) => {
+    const { name, versioning } = this.container || {};
     this.copiedFiles = files;
     this.hasCopy = files.length > 0;
     this.isCopy = false;
+    this.cutSourceVersioningState =
+      name === files[0]?.container ? versioning?.state ?? null : null;
     return Promise.resolve();
   };
 
@@ -425,11 +433,12 @@ export class ObjectStore extends Base {
     await Promise.all(
       filesToDelete.map((it) => {
         const { name: fileName } = it;
-        return this.client.delete(originContainer, fileName);
+        return this.containerClient.deleteObject(originContainer, fileName);
       })
     );
     this.copiedFiles = [];
     this.hasCopy = false;
+    this.cutSourceVersioningState = null;
   }
 
   @action
@@ -438,6 +447,7 @@ export class ObjectStore extends Base {
     if (!listUnmount) {
       this.copiedFiles = [];
       this.hasCopy = false;
+      this.cutSourceVersioningState = null;
       this.container = null;
     }
   }

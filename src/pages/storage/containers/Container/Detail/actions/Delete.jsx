@@ -69,11 +69,17 @@ export default class Delete extends ConfirmAction {
       return null;
     }
     if (versioning.state === VERSIONING_SUSPENDED) {
-      return t(
-        'This container is suspended. No delete marker is written, and content not already in history is removed permanently.'
+      return (
+        <Alert
+          type="warning"
+          showIcon
+          message={t(
+            'This container is suspended. No delete marker is written, and content not already in history is removed permanently.'
+          )}
+        />
       );
     }
-    return t('This object can be restored from Show deleted.');
+    return <p>{t('This object can be restored from Show deleted.')}</p>;
   };
 
   confirmContext = (data) => {
@@ -94,7 +100,7 @@ export default class Delete extends ConfirmAction {
     return (
       <div>
         <p>{this.unescape(message)}</p>
-        {versioningNote && <p>{versioningNote}</p>}
+        {versioningNote}
         {warnings.map((warning) => (
           <Alert
             key={warning}

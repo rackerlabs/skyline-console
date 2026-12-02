@@ -81,6 +81,17 @@ export default class Delete extends ConfirmAction {
 
   onSubmit = ({ id }) => globalContainerStore.delete({ id });
 
+  handleSubmitError = ({ id }, error, onSuccess, onClose) => {
+    if (
+      !error?.hasStoredVersions ||
+      !this.containerProps?.showVersionedDelete
+    ) {
+      return false;
+    }
+    this.containerProps.showVersionedDelete({ name: id, onSuccess, onClose });
+    return true;
+  };
+
   submitErrorMsg(data, realError) {
     if (
       realError?.response?.data &&

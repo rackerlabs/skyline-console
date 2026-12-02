@@ -17,12 +17,23 @@ import client from 'client';
 import featureStore from 'stores/skyline/features';
 import { fetchFreezerContainers } from 'stores/freezer/swift-containers';
 import {
+  DELETE_VERSION_CONCURRENCY,
+  getVersionId,
+  getVersionKey,
+  isNotFoundError,
+  normalizeHeaders,
+  runWithConcurrency,
+} from 'resources/swift/object-version';
+import {
+  isVersionedState,
   parseVersioningHeaders,
   VERSIONING_ENABLED,
   VERSIONING_SUSPENDED,
   VERSIONING_UNKNOWN,
 } from 'resources/swift/versioning';
 import Base from '../base';
+
+export const CONTAINER_VERSION_DELETE_LIMIT = 1000;
 
 export class ContainerStore extends Base {
   versioningMap = observable.map();
@@ -137,6 +148,7 @@ export class ContainerStore extends Base {
       legacyLocation: '',
       syncTo: '',
     };
+    delete this.versioningRequests[name];
     this.setVersioning(name, {
       ...current,
       state: enabled ? VERSIONING_ENABLED : VERSIONING_SUSPENDED,
@@ -254,25 +266,118 @@ export class ContainerStore extends Base {
     return this.updatePublic(name, isPublic);
   }
 
+  async hasVersionConflict(name, responseBody) {
+    try {
+      const { headers } = await this.client.showMetadata(name);
+      const metadata = normalizeHeaders(headers);
+      const info = parseVersioningHeaders(metadata);
+      if (info.legacyLocation || !isVersionedState(info.state)) {
+        return false;
+      }
+      // Swift also returns 409 for current objects with no stored history.
+      return (
+        !(Number(metadata['x-container-object-count']) > 0) ||
+        String(responseBody).includes(
+          'Delete all versions before deleting container.'
+        )
+      );
+    } catch (error) {
+      return false;
+    }
+  }
+
+  async loadVersionsForDeletion(name) {
+    const versions = new Map();
+    const maxRows = CONTAINER_VERSION_DELETE_LIMIT + 1;
+    const loadPage = async (cursor) => {
+      const limit = Math.min(
+        CONTAINER_VERSION_DELETE_LIMIT,
+        maxRows - versions.size
+      );
+      const params = cursor
+        ? { limit, marker: cursor.name, version_marker: getVersionId(cursor) }
+        : { limit };
+      const page = await this.client.listObjectVersions(name, '', params);
+      if (
+        !Array.isArray(page) ||
+        page.some(
+          (row) =>
+            typeof row?.name !== 'string' ||
+            !row.name ||
+            (row.version_id !== null &&
+              (typeof row.version_id !== 'string' || !row.version_id))
+        )
+      ) {
+        throw new Error(t('Unable to load versions.'));
+      }
+      const previousCount = versions.size;
+      page.forEach((row) => versions.set(getVersionKey(row), row));
+      if (page.length >= limit && versions.size < maxRows) {
+        if (versions.size === previousCount) {
+          throw new Error(t('Unable to load versions.'));
+        }
+        await loadPage(page[page.length - 1]);
+      }
+    };
+    await loadPage();
+    return [...versions.values()];
+  }
+
+  async deleteStoredVersions(name, versions, { onProgress, shouldStop }) {
+    let removed = 0;
+    const results = await runWithConcurrency(
+      versions,
+      DELETE_VERSION_CONCURRENCY,
+      async (row) => {
+        try {
+          await this.client.deleteObjectVersion(
+            name,
+            row.name,
+            getVersionId(row)
+          );
+          removed += 1;
+        } catch (error) {
+          if (!isNotFoundError(error)) {
+            throw error;
+          }
+        }
+      },
+      (completed) => onProgress({ completed, removed }),
+      shouldStop
+    );
+    const failure = results.find((result) => !result.ok);
+    if (failure) {
+      throw failure.error;
+    }
+  }
+
+  async deleteContainer(name) {
+    const result = await this.submitting(this.client.delete(name));
+    this.clearVersioning(name);
+    return result;
+  }
+
   @action
   delete = async ({ id }) => {
     try {
-      const result = await this.submitting(this.client.delete(id));
-      this.clearVersioning(id);
-      return result;
+      return await this.deleteContainer(id);
     } catch (error) {
       if (error?.response?.status === 409) {
-        const message = t(
-          'Cannot delete container "{name}". The container is not empty.',
-          {
-            name: id,
-          }
+        const hasStoredVersions = await this.hasVersionConflict(
+          id,
+          error.response.data
         );
+        const message = hasStoredVersions
+          ? t('This container still holds stored versions')
+          : t('Cannot delete container "{name}". The container is not empty.', {
+              name: id,
+            });
         const transformedError = new Error(message);
         transformedError.response = { data: message, status: 409 };
-        return Promise.reject(transformedError);
+        transformedError.hasStoredVersions = hasStoredVersions;
+        throw transformedError;
       }
-      return Promise.reject(error);
+      throw error;
     }
   };
 
