@@ -17,6 +17,7 @@ import { ModalAction } from 'containers/Action';
 import globalObjectStore from 'stores/swift/object';
 import { allCanChangePolicy } from 'resources/skyline/policy';
 import { isFile } from 'resources/swift/container';
+import { getObjectMoveHistoryWarning } from 'resources/swift/versioning';
 
 export class Rename extends ModalAction {
   static id = 'rename';
@@ -48,10 +49,11 @@ export class Rename extends ModalAction {
     };
   }
 
-  get tip() {
-    return t(
-      'Rename is to copy the current file to the new file address and delete the current file, which will affect the creation time of the file.'
-    );
+  get tips() {
+    const { name, versioning } = this.store.container || {};
+    return name === this.item.container
+      ? getObjectMoveHistoryWarning(versioning?.state)
+      : null;
   }
 
   get formItems() {
@@ -87,8 +89,8 @@ export class Rename extends ModalAction {
   onSubmit = async (values) => {
     const { container, folder, name } = this.item;
     const { newname } = values;
-    const newName = folder ? `${folder}/${newname}` : newname;
-    return globalObjectStore.rename(container, name, newName);
+    const newName = `${this.store.normalizeFolderPrefix(folder)}${newname}`;
+    return this.store.rename(container, name, newName);
   };
 }
 

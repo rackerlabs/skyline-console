@@ -114,13 +114,19 @@ export const getPreviousRecoverableVersion = (versions = [], currentRow) => {
 
 export const DELETE_VERSION_CONCURRENCY = 5;
 
-export const runWithConcurrency = async (items, limit, worker, onProgress) => {
-  const results = new Array(items.length);
+export const runWithConcurrency = async (
+  items,
+  limit,
+  worker,
+  onProgress,
+  shouldStop = () => false
+) => {
+  const results = [];
   let nextIndex = 0;
   let completed = 0;
 
   const runNext = async () => {
-    if (nextIndex >= items.length) {
+    if (nextIndex >= items.length || shouldStop()) {
       return;
     }
     const index = nextIndex;
