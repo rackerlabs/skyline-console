@@ -287,6 +287,7 @@ export class ContainerObject extends Base {
         <Switch
           size="small"
           checked={!!this.store.showDeleted}
+          disabled={this.isLoading}
           onChange={this.onShowDeletedChange}
         />
       </div>

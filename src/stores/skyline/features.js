@@ -15,7 +15,10 @@ export class FeatureStore {
 
   @action
   async fetch() {
-    this.ready = false;
+    const wasReady = this.ready;
+    if (!wasReady) {
+      this.ready = false;
+    }
     this.error = false;
     try {
       const { features } = await client.skyline.features();
@@ -30,6 +33,9 @@ export class FeatureStore {
       this.ready = true;
     } catch (error) {
       this.error = true;
+      if (!wasReady) {
+        this.ready = false;
+      }
     }
   }
 

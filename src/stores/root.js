@@ -115,6 +115,9 @@ export class RootStore {
   @observable
   neutronExtensions = [];
 
+  @observable
+  isSwitchingProject = false;
+
   // Basic / Advanced console mode. Kept as an observable so the header
   // toggle can flip the value and the Base layout re-renders with the
   // right menu. Source of truth remains localStorage (see
@@ -313,11 +316,15 @@ export class RootStore {
 
   @action
   async switchProject(projectId, domainId) {
-    this.user = null;
-    const result = await this.client.switchProject(projectId, domainId);
-    this.clearData();
-    this.setKeystoneToken(result);
-    return this.getUserProfileAndPolicy();
+    this.isSwitchingProject = true;
+    try {
+      const result = await this.client.switchProject(projectId, domainId);
+      this.clearData({ preserveFeatures: true });
+      this.setKeystoneToken(result);
+      await this.getUserProfileAndPolicy();
+    } finally {
+      this.isSwitchingProject = false;
+    }
   }
 
   @action
@@ -359,8 +366,11 @@ export class RootStore {
     this.noticeCountWaitRemove = 0;
   }
 
-  clearData() {
-    featureStore.clearData();
+  clearData(options = {}) {
+    const { preserveFeatures = false } = options;
+    if (!preserveFeatures) {
+      featureStore.clearData();
+    }
     // global stores need to be clear data when change auth
     const allGlobalStores = require('./index').default;
     const stores = values(allGlobalStores);

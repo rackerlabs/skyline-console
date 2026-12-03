@@ -126,14 +126,18 @@ function PopUpContent({ name }) {
               {data.cdn_enabled ? t('Enabled') : t('Disabled')}
             </Col>
           </Row>
-          <Row>
-            <Col span={8}>{t('Public HTTP URL')}</Col>
-            <Col span={12}>{renderUrl(data.public_http_url)}</Col>
-          </Row>
-          <Row>
-            <Col span={8}>{t('Public HTTPS URL')}</Col>
-            <Col span={12}>{renderUrl(data.public_https_url)}</Col>
-          </Row>
+          {!!data.cdn_enabled && (
+            <>
+              <Row>
+                <Col span={8}>{t('Public HTTP URL')}</Col>
+                <Col span={12}>{renderUrl(data.public_http_url)}</Col>
+              </Row>
+              <Row>
+                <Col span={8}>{t('Public HTTPS URL')}</Col>
+                <Col span={12}>{renderUrl(data.public_https_url)}</Col>
+              </Row>
+            </>
+          )}
         </>
       )}
     </>
