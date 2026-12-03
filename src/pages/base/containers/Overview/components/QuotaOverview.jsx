@@ -13,7 +13,7 @@
 // limitations under the License.
 
 import React, { Component } from 'react';
-import { Badge, Card, Col, List, Progress, Row, Spin, Tooltip } from 'antd';
+import { Badge, Card, Col, List, Progress, Row, Tooltip } from 'antd';
 import { QuestionCircleOutlined } from '@ant-design/icons';
 import { inject, observer } from 'mobx-react';
 import globalVolumeTypeStore from 'stores/cinder/volume-type';
@@ -343,47 +343,30 @@ export class QuotaOverview extends Component {
     );
   };
 
-  renderQuotaCardList = () => {
-    const { isLoading } = this.state;
-    return (
-      <Row className={styles.content}>
-        {this.quotaCardList.map((item) => (
-          <Col className={styles.card} span={24} key={item.type}>
-            <Card
-              title={item.text}
-              bordered={false}
-              loading={isLoading}
-              size="small"
-            >
-              <Row gutter={24}>{this.renderQuotaCardContent(item)}</Row>
-            </Card>
-          </Col>
-        ))}
-        {this.enableCinder ? (
-          <Col
-            className={styles.card}
-            span={24}
-            key={this.volumeTypesQuota.type}
+  renderQuotaCardList = () => (
+    <Row className={styles.content}>
+      {this.quotaCardList.map((item) => (
+        <Col className={styles.card} span={24} key={item.type}>
+          <Card title={item.text} bordered={false} size="small">
+            <Row gutter={24}>{this.renderQuotaCardContent(item)}</Row>
+          </Card>
+        </Col>
+      ))}
+      {this.enableCinder ? (
+        <Col className={styles.card} span={24} key={this.volumeTypesQuota.type}>
+          <Card
+            title={this.volumeTypesQuota.text}
+            bordered={false}
+            size="small"
           >
-            <Card
-              title={this.volumeTypesQuota.text}
-              bordered={false}
-              loading={isLoading}
-              size="small"
-            >
-              {this.renderVolumeTypes()}
-            </Card>
-          </Col>
-        ) : null}
-      </Row>
-    );
-  };
+            {this.renderVolumeTypes()}
+          </Card>
+        </Col>
+      ) : null}
+    </Row>
+  );
 
   renderQuotaCardContent(item) {
-    const { isLoading } = this.state;
-    if (isLoading) {
-      return <Spin />;
-    }
     return this.renderQuotaCard(
       this.projectStore.quota,
       this.getFilteredValue(item.value)
@@ -397,33 +380,27 @@ export class QuotaOverview extends Component {
       </Col>
     ));
 
-  renderVolumeTypes = () => {
-    const { isLoading } = this.state;
-    if (isLoading) {
-      return <Spin />;
-    }
-    return (
-      <List
-        itemLayout="vertical"
-        size="large"
-        pagination={{
-          hideOnSinglePage: true,
-          pageSize: 5,
-          size: 'small',
-        }}
-        dataSource={this.volumeTypesQuota.value}
-        renderItem={(item) => (
-          <Row key={item.index} gutter={[16]}>
-            {item.value.map((i) => (
-              <Col xs={24} sm={12} lg={8} key={i.text}>
-                {this.getItemInfo(this.projectStore.quota, i)}
-              </Col>
-            ))}
-          </Row>
-        )}
-      />
-    );
-  };
+  renderVolumeTypes = () => (
+    <List
+      itemLayout="vertical"
+      size="large"
+      pagination={{
+        hideOnSinglePage: true,
+        pageSize: 5,
+        size: 'small',
+      }}
+      dataSource={this.volumeTypesQuota.value}
+      renderItem={(item) => (
+        <Row key={item.index} gutter={[16]}>
+          {item.value.map((i) => (
+            <Col xs={24} sm={12} lg={8} key={i.text}>
+              {this.getItemInfo(this.projectStore.quota, i)}
+            </Col>
+          ))}
+        </Row>
+      )}
+    />
+  );
 
   render() {
     const { isLoading } = this.state;

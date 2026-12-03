@@ -95,6 +95,12 @@ export class ObjectStore extends Base {
       isFreezerContainer: reuseFlags
         ? previous.isFreezerContainer
         : freezerContainers.has(container),
+      ...(reuseFlags
+        ? {
+            versioning: previous.versioning,
+            isPublic: previous.isPublic,
+          }
+        : {}),
     };
     if (this.showDeleted) {
       return collateDeletedObjects(result || [], prefix || '');

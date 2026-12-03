@@ -166,7 +166,7 @@ export class Right extends Component {
 
     const breadcrumb = this.renderBreadcrumb(currentRoutes);
     const hasBreadcrumb = breadcrumb !== null;
-    const { user } = this.props.rootStore;
+    const { user, isSwitchingProject } = this.props.rootStore;
     const hasTab = this.checkHasTab(pathname);
     const mainBreadcrumbClass = hasBreadcrumb
       ? ''
@@ -177,13 +177,22 @@ export class Right extends Component {
       sliderCollapsed: collapsed,
       isAdminPage,
     };
-    const children = user ? (
-      this.renderChildren(mainBreadcrumbClass, mainTabClass, extraProps)
-    ) : (
-      <div style={{ margin: '44px' }}>
-        <Skeleton />
-      </div>
-    );
+    let children = null;
+    if (isSwitchingProject) {
+      children = <PageLoading className="sl-page-loading" />;
+    } else if (user) {
+      children = this.renderChildren(
+        mainBreadcrumbClass,
+        mainTabClass,
+        extraProps
+      );
+    } else {
+      children = (
+        <div style={{ margin: '44px' }}>
+          <Skeleton />
+        </div>
+      );
+    }
     return (
       <Layout
         className={classnames(
