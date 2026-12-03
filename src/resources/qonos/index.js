@@ -4,6 +4,7 @@ export const ACTION_TYPES = {
   SERVER_SNAPSHOT: 'server_snapshot',
   VOLUME_BACKUP_FULL: 'volume_backup_full',
   VOLUME_BACKUP_INCREMENTAL: 'volume_backup_incremental',
+  DATABASE_BACKUP: 'database_backup',
 };
 
 export const actionTypeOptions = [
@@ -19,6 +20,10 @@ export const actionTypeOptions = [
     label: t('Volume Backup Incremental'),
     value: ACTION_TYPES.VOLUME_BACKUP_INCREMENTAL,
   },
+  {
+    label: t('Database Backup'),
+    value: ACTION_TYPES.DATABASE_BACKUP,
+  },
 ];
 
 export const isServerSnapshotAction = (actionType) =>
@@ -27,6 +32,16 @@ export const isServerSnapshotAction = (actionType) =>
 export const isVolumeBackupAction = (actionType) =>
   actionType === ACTION_TYPES.VOLUME_BACKUP_FULL ||
   actionType === ACTION_TYPES.VOLUME_BACKUP_INCREMENTAL;
+
+export const isDatabaseBackupAction = (actionType) =>
+  actionType === ACTION_TYPES.DATABASE_BACKUP;
+
+export const databaseInstanceColumns = [
+  { title: t('ID/Name'), dataIndex: 'name' },
+  { title: t('Datastore'), dataIndex: 'type' },
+  { title: t('Version'), dataIndex: 'version' },
+  { title: t('Status'), dataIndex: 'status' },
+];
 
 export const getVolumeBackupActionTip = (actionType) => {
   if (actionType === ACTION_TYPES.VOLUME_BACKUP_INCREMENTAL) {
@@ -53,7 +68,11 @@ export const mapActionTarget = (data = {}) => {
   return {
     server_id: actionParameters.server_id,
     volume_id: actionParameters.volume_id,
-    target_id: actionParameters.server_id || actionParameters.volume_id,
+    database_instance_id: actionParameters.database_instance_id,
+    target_id:
+      actionParameters.server_id ||
+      actionParameters.volume_id ||
+      actionParameters.database_instance_id,
   };
 };
 
@@ -350,6 +369,23 @@ export const getSelectedId = (value) => {
   return selectedRowKeys[0];
 };
 
+export const getActionParameters = (actionType, values = {}) => {
+  if (isVolumeBackupAction(actionType)) {
+    return {
+      volume_id: getSelectedId(values.volume) || values.volume_id,
+    };
+  }
+  if (isDatabaseBackupAction(actionType)) {
+    return {
+      database_instance_id:
+        getSelectedId(values.database_instance) || values.database_instance_id,
+    };
+  }
+  return {
+    server_id: getSelectedId(values.server) || values.server_id,
+  };
+};
+
 export const normalizeTrustId = (id) => {
   if (!id) {
     return id;
@@ -500,14 +536,10 @@ export const buildScheduleBody = (values = {}, isEdit = false) => {
     retention_policy: buildRetentionPolicy(values),
   };
   if (!isEdit) {
-    const serverId = getSelectedId(values.server);
-    const volumeId = getSelectedId(values.volume);
     const executionProfileId = getSelectedId(values.execution_profile);
     const actionType = values.action_type || ACTION_TYPES.SERVER_SNAPSHOT;
     body.action_type = actionType;
-    body.action_parameters = isVolumeBackupAction(actionType)
-      ? { volume_id: volumeId || values.volume_id }
-      : { server_id: serverId || values.server_id };
+    body.action_parameters = getActionParameters(actionType, values);
     body.execution_profile_id =
       executionProfileId || values.execution_profile_id;
     body.enabled = values.enabled;
@@ -525,6 +557,7 @@ export const getScheduleDefaultValue = (item = {}) => {
   const actionType = item.action_type || ACTION_TYPES.SERVER_SNAPSHOT;
   const serverId = actionParameters.server_id;
   const volumeId = actionParameters.volume_id;
+  const databaseInstanceId = actionParameters.database_instance_id;
   return {
     name: item.name,
     description: item.description,
@@ -534,6 +567,8 @@ export const getScheduleDefaultValue = (item = {}) => {
     server_id: serverId,
     volume: toSelected(volumeId),
     volume_id: volumeId,
+    database_instance: toSelected(databaseInstanceId),
+    database_instance_id: databaseInstanceId,
     execution_profile: toSelected(item.execution_profile_id),
     execution_profile_id: item.execution_profile_id,
     webhook_url: item.webhook_url,

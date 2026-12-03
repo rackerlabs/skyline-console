@@ -3,14 +3,17 @@ import Base from 'components/Form';
 import { ExecutionProfileStore } from 'stores/qonos/execution-profile';
 import { ServerStore } from 'stores/nova/instance';
 import { VolumeStore } from 'stores/cinder/volume';
+import { InstancesStore } from 'stores/trove/instances';
 import { instanceSelectTablePropsBackend } from 'resources/nova/instance';
 import { volumeSelectTablePropsBackend } from 'resources/cinder/volume';
 import {
   ACTION_TYPES,
   actionTypeOptions,
+  databaseInstanceColumns,
   executionProfileColumns,
   fetchExecutionProfilesForProject,
   getVolumeBackupActionTip,
+  isDatabaseBackupAction,
   isServerSnapshotAction,
   isVolumeBackupAction,
 } from 'resources/qonos';
@@ -20,6 +23,8 @@ export class TargetStep extends Base {
     this.profileStore = new ExecutionProfileStore();
     this.serverStore = new ServerStore();
     this.volumeStore = new VolumeStore();
+    this.databaseStore = new InstancesStore();
+    this.databaseStore.fetchList();
     const { user, projectId } = this.props.rootStore || {};
     fetchExecutionProfilesForProject(
       this.profileStore,
@@ -59,6 +64,7 @@ export class TargetStep extends Base {
   get formItems() {
     const showServer = isServerSnapshotAction(this.actionType);
     const showVolume = isVolumeBackupAction(this.actionType);
+    const showDatabase = isDatabaseBackupAction(this.actionType);
     return [
       {
         name: 'action_type',
@@ -91,6 +97,19 @@ export class TargetStep extends Base {
         hidden: !showVolume,
         selectedLabel: t('Volume'),
         ...volumeSelectTablePropsBackend,
+      },
+      {
+        name: 'database_instance',
+        label: t('Database Instance'),
+        type: 'select-table',
+        data: this.databaseStore.list.data,
+        isLoading: this.databaseStore.list.isLoading,
+        columns: databaseInstanceColumns,
+        filterParams: [{ label: t('Name'), name: 'name' }],
+        rowKey: 'id',
+        required: showDatabase,
+        hidden: !showDatabase,
+        selectedLabel: t('Database Instance'),
       },
       {
         name: 'execution_profile',

@@ -3,6 +3,7 @@ import Base from 'containers/TabDetail';
 import { ScheduleStore } from 'stores/qonos/schedule';
 import {
   formatRetentionPolicy,
+  isDatabaseBackupAction,
   isServerSnapshotAction,
   isVolumeBackupAction,
 } from 'resources/qonos';
@@ -56,13 +57,19 @@ export class ScheduleDetail extends Base {
       {
         title: t('Server ID'),
         dataIndex: 'server_id',
-        hidden: isVolumeBackupAction(actionType),
+        hidden: !isServerSnapshotAction(actionType),
         render: (value) => value || '-',
       },
       {
         title: t('Volume ID'),
         dataIndex: 'volume_id',
-        hidden: isServerSnapshotAction(actionType),
+        hidden: !isVolumeBackupAction(actionType),
+        render: (value) => value || '-',
+      },
+      {
+        title: t('Database Instance ID'),
+        dataIndex: 'database_instance_id',
+        hidden: !isDatabaseBackupAction(actionType),
         render: (value) => value || '-',
       },
       {
