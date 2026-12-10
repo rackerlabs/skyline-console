@@ -12,11 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-const enzyme = require('enzyme');
-const Adapter = require('enzyme-adapter-react-16');
 const { LocalStorage } = require('./local-storage-mock');
-
-enzyme.configure({ adapter: new Adapter() });
 
 global.t = jest.fn();
 global.localStorage = new LocalStorage(jest);
