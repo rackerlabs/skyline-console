@@ -20,10 +20,10 @@ export const actionTypeOptions = [
     label: t('Volume Backup Incremental'),
     value: ACTION_TYPES.VOLUME_BACKUP_INCREMENTAL,
   },
-  {
-    label: t('Database Backup'),
-    value: ACTION_TYPES.DATABASE_BACKUP,
-  },
+  // {
+  //   label: t('Database Backup'),
+  //   value: ACTION_TYPES.DATABASE_BACKUP,
+  // },
 ];
 
 export const isServerSnapshotAction = (actionType) =>
