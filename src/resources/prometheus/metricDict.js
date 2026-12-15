@@ -333,12 +333,12 @@ const metricDict = {
       ],
     },
     clusterBandwidth: {
-      url: ['ceph_osd_op_w_in_bytes_total', 'ceph_osd_op_r_out_bytes_total'],
+      url: ['ceph_osd_op_w_in_bytes', 'ceph_osd_op_r_out_bytes'],
       finalFormatFunc: [
         (url) =>
-          `sum(irate(${url}[5m])) or sum(irate(ceph_osd_op_rw_in_bytes_total[5m])) or sum(irate(ceph_osd_op_rw_in_bytes[5m]))`,
+          `sum(irate(${url}[5m])) or sum(irate(ceph_osd_op_w_in_bytes_total[5m]))`,
         (url) =>
-          `sum(irate(${url}[5m])) or sum(irate(ceph_osd_op_rw_out_bytes_total[5m])) or sum(irate(ceph_osd_op_rw_out_bytes[5m]))`,
+          `sum(irate(${url}[5m])) or sum(irate(ceph_osd_op_r_out_bytes_total[5m]))`,
       ],
     },
     tabs: {
