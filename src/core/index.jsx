@@ -16,9 +16,10 @@ import React, { Suspense } from 'react';
 import ReactDOM from 'react-dom';
 import { createBrowserHistory } from 'history';
 import { syncHistoryWithStore } from 'mobx-react-router';
-import { ConfigProvider } from 'antd';
+import { ConfigProvider, Spin } from 'antd';
 import globalRootStore from 'stores/root';
 import PageLoading from 'components/PageLoading';
+import CubeLoader from 'components/CubeLoader';
 import metricDict from 'resources/prometheus/metricDict';
 import variables from 'styles/variables.less';
 import zhCN from 'antd/es/locale/zh_CN';
@@ -64,9 +65,11 @@ if (process.env.NODE_ENV === 'development') {
   );
 }
 
+Spin.setDefaultIndicator(<CubeLoader />);
+
 const render = (component) => {
   ReactDOM.render(
-    <Suspense fallback={<PageLoading className="sl-page-loading" />}>
+    <Suspense fallback={<PageLoading inline className="sl-page-loading" />}>
       {/* <>{component}</> */}
       <ConfigProvider locale={localeProvider}>{component}</ConfigProvider>
     </Suspense>,
@@ -98,6 +101,12 @@ const getUser = async (callback) => {
   }
   callback && callback();
 };
+// Show the loader immediately instead of a blank page while the user profile loads
+ReactDOM.render(
+  <PageLoading className="sl-page-loading" />,
+  document.getElementById('app')
+);
+
 getUser(() => {
   render(<App rootStore={store} history={history} />);
 });

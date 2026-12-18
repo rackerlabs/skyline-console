@@ -179,7 +179,7 @@ export class Right extends Component {
     };
     let children = null;
     if (isSwitchingProject) {
-      children = <PageLoading className="sl-page-loading" />;
+      children = <PageLoading inline className="sl-page-loading" />;
     } else if (user) {
       children = this.renderChildren(
         mainBreadcrumbClass,
@@ -202,7 +202,9 @@ export class Right extends Component {
       >
         <Content className={styles.content}>
           {breadcrumb}
-          <Suspense fallback={<PageLoading className="sl-page-loading" />}>
+          <Suspense
+            fallback={<PageLoading inline className="sl-page-loading" />}
+          >
             {children}
           </Suspense>
         </Content>

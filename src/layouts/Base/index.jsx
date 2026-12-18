@@ -290,7 +290,7 @@ export class BaseLayout extends Component {
         />
       );
     }
-    if (!featureStore.ready) return <PageLoading />;
+    if (!featureStore.ready) return <PageLoading inline />;
     const { pathname } = this.props.location;
     const currentRoutes = this.getCurrentMenu(pathname);
     return (

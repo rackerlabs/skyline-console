@@ -1,0 +1,70 @@
+@import '~styles/variables';
+
+.loader {
+  display: inline-block;
+  width: 40px;
+  height: 22px;
+  color: @primary-color;
+  vertical-align: middle;
+
+  &:global(.ant-spin-dot) {
+    width: 40px;
+    height: 22px;
+    margin: 0;
+  }
+}
+
+.track,
+.runner {
+  stroke: currentcolor;
+  stroke-width: 8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.track {
+  opacity: 0.24;
+}
+
+.runner {
+  stroke-dasharray: 24 76;
+  animation: infinity-dash 1.9s linear infinite;
+}
+
+:global(.ant-spin-sm) .loader:global(.ant-spin-dot) {
+  width: 26px;
+  height: 14px;
+}
+
+:global(.ant-spin-lg) .loader:global(.ant-spin-dot) {
+  width: 56px;
+  height: 30px;
+}
+
+:global(.ant-spin-nested-loading)
+  > div
+  > :global(.ant-spin)
+  .loader:global(.ant-spin-dot) {
+  margin: 0;
+  transform: translate(-50%, -50%);
+}
+
+:global(.ant-spin-nested-loading)
+  > div
+  > :global(.ant-spin.ant-spin-show-text)
+  .loader:global(.ant-spin-dot) {
+  margin-top: 0;
+  transform: translate(-50%, calc(-100% - 4px));
+}
+
+@keyframes infinity-dash {
+  to {
+    stroke-dashoffset: -100;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .runner {
+    animation: none;
+  }
+}

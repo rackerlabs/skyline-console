@@ -13,20 +13,42 @@
 // limitations under the License.
 
 import React from 'react';
-import { Spin } from 'antd';
+import PropTypes from 'prop-types';
+import CubeLoader from 'components/CubeLoader';
+import styles from './index.less';
 
-const PageLoading = (props) => {
-  const { className } = props;
+const LOADING_TEXT = 'Loading Rackspace Cloud...';
+const LOADER_STYLE = { width: 52, height: 36 };
+
+// Default: full-screen blurred backdrop with a small elevated card.
+// `inline`: just the loader and text, for use inside a page area.
+const PageLoading = ({ className, inline }) => {
+  if (inline) {
+    return (
+      <div className={`${styles.inline} ${className || ''}`}>
+        <CubeLoader style={LOADER_STYLE} />
+        <span className={styles.text}>{LOADING_TEXT}</span>
+      </div>
+    );
+  }
   return (
-    <div
-      style={{
-        textAlign: 'center',
-      }}
-      className={className}
-    >
-      <Spin size="large" />
+    <div className={`${styles.overlay} ${className || ''}`}>
+      <div className={styles.card}>
+        <CubeLoader style={LOADER_STYLE} />
+        <span className={styles.text}>{LOADING_TEXT}</span>
+      </div>
     </div>
   );
+};
+
+PageLoading.propTypes = {
+  className: PropTypes.string,
+  inline: PropTypes.bool,
+};
+
+PageLoading.defaultProps = {
+  className: '',
+  inline: false,
 };
 
 export default PageLoading;
