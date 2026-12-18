@@ -65,7 +65,7 @@ const chartCardList = [
     },
   },
   {
-    title: t('Evictions'),
+    title: t('Total Evictions'),
     createFetchParams: {
       metricKey: 'memcacheService.evictions',
     },
@@ -73,7 +73,7 @@ const chartCardList = [
       chartType: ChartType.ONELINE,
       scale: {
         y: {
-          alias: t('Evictions'),
+          alias: t('Total Evictions'),
         },
       },
     },
