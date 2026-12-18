@@ -502,24 +502,25 @@ const metricDict = {
   },
   memcacheService: {
     currentConnections: {
-      url: ['memcached_current_connections'],
+      url: ['memcached_connections_current'],
     },
     totalConnections: {
       url: ['memcached_connections_total'],
     },
     readWriteBytesTotal: {
-      url: ['memcached_read_bytes_total', 'memcached_written_bytes_total'],
+      url: ['memcached_network_by_total', 'memcached_network_by_total'],
+      baseParams: [{ direction: 'received' }, { direction: 'sent' }],
       finalFormatFunc: [
         (url) => `irate(${url}[20m])`,
         (url) => `irate(${url}[20m])`,
       ],
     },
     evictions: {
-      url: ['memcached_slab_items_evicted_unfetched_total'],
+      url: ['memcached_evictions_total'],
       finalFormatFunc: [(url) => `sum(${url})`],
     },
     itemsInCache: {
-      url: ['memcached_items_total'],
+      url: ['memcached_current_items'],
     },
   },
   rabbitMQService: {
